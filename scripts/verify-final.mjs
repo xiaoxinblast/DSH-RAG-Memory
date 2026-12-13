@@ -9,8 +9,8 @@ import { PROTOCOL_VERSION } from "../src/extraction.mjs";
 const root = dirname(dirname(fileURLToPath(import.meta.url))), out = join(root, ".cache/conversation-maintenance/verification");
 const read = file => readFileSync(join(root, file));
 const baseline = JSON.parse(read("docs/final-v7-baseline.json")), pkg = JSON.parse(read("package.json"));
-// Explicit feature changes; all other frozen sources and historical evidence remain checked.
-const maintenanceChanges = new Set(["src/extraction.mjs", "src/operations.mjs", "src/policy.mjs", "src/service.mjs", "src/store.mjs", "dsh/index.mjs", "dsh/integration.mjs", "tests/integration.test.mjs", "tests/package.test.mjs"]);
+// Explicit feature and compatibility changes; all other frozen sources and historical evidence remain checked.
+const maintenanceChanges = new Set(["src/extraction.mjs", "src/operations.mjs", "src/policy.mjs", "src/service.mjs", "src/store.mjs", "dsh/index.mjs", "dsh/integration.mjs", "scripts/verify-kernel-sdk.mjs", "tests/integration.test.mjs", "tests/package.test.mjs", "tests/kernel-unified.test.mjs"]);
 function unchanged() {
   for (const [file, digest] of Object.entries(baseline.preserved)) if (!maintenanceChanges.has(file)) assert.equal(hash(read(file)), digest, `未涉及本次功能的冻结源码或历史证据变化: ${file}`);
 }
@@ -25,7 +25,7 @@ const networkLog = join(out, "network.jsonl"); writeFileSync(networkLog, "");
 const sdkLoader = pathToFileURL(join(root, "scripts/use-dsh-sdk.mjs")).href;
 const guard = pathToFileURL(join(root, "tests/helpers/offline.mjs")).href;
 function run(name, args) {
-  const result = spawnSync(process.execPath, ["--import", sdkLoader, "--import", guard, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, DSH_KERNEL_NETWORK_LOG: networkLog }, maxBuffer: 16 * 1024 * 1024, timeout: 120000 });
+  const result = spawnSync(process.execPath, ["--expose-internals", "--import", sdkLoader, "--import", guard, ...args], { cwd: root, encoding: "utf8", env: { ...process.env, DSH_KERNEL_NETWORK_LOG: networkLog }, maxBuffer: 16 * 1024 * 1024, timeout: 120000 });
   const output = (result.stdout ?? "") + (result.stderr ?? "");
   writeFileSync(join(out, `${name}.log`), output);
   const value = key => Number(output.match(new RegExp(`^# ${key} (\\d+)`, "m"))?.[1] ?? 0);

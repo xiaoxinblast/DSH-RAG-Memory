@@ -9,9 +9,12 @@ import { SystemPrompt } from "@deepseek-ai/dsh-system-prompt";
 import { ToolsService } from "@deepseek-ai/dsh-tools";
 import { TypertRegistry } from "@deepseek-ai/dsh-typert-registry";
 import { LlmRuntime, createUserMessage } from "@deepseek-ai/dsh-llm";
-import { SessionStore } from "@deepseek-ai/dsh-session";
+import { SessionStore } from "@deepseek-ai/dsh-session-store";
+import { SessionProjectionRegistry } from "@deepseek-ai/dsh-session-projection";
 import { CredentialProvider } from "@deepseek-ai/dsh-credentials";
+import * as NativeToolRegistry from "@deepseek-ai/dsh-tool-registry-native";
 import { inRange } from "./contracts.mjs";
+import { TestSessionData, createTestSession } from "../../tests/helpers/session.mjs";
 
 class SyntheticCredentials extends CredentialProvider { async resolve() { return undefined; } }
 const packageRoot = resolve(process.env.DSH_SMOKE_PACKAGE), out = resolve(process.env.DSH_SMOKE_OUT);
@@ -40,18 +43,18 @@ try {
     host.logger.exporter({ levels: { default: 2 }, export: m => {
       if (m.type === "warn" || m.type === "error") errors.push(m.args.map(String).join(" "));
     } });
-    for (const [plugin, options] of [[SystemPrompt, {}], [ToolsService], [TypertRegistry], [LlmRuntime], [SessionStore], [SyntheticCredentials]]) await host.plugin(plugin, options);
+    for (const [plugin, options] of [[SystemPrompt, {}], [ToolsService], [NativeToolRegistry], [TypertRegistry], [LlmRuntime], [TestSessionData], [SessionProjectionRegistry], [SessionStore], [SyntheticCredentials]]) await host.plugin(plugin, options);
   });
   ctx = await start();
   assert.ok(ctx.memoryWorkbench.service, "the installed package must actually activate");
   assert.equal(ctx.typert.local.get("memoryUi/invoke").id, `${pkg.name}#memoryUi/invoke`);
-  assert.equal(ctx.tools.definitions().filter(t => t.name.startsWith("dsh_memory_")).length, 6);
+  assert.equal(ctx.tools.getAll().filter(t => t.name.startsWith("dsh_memory_")).length, 6);
   const workspace = join(home, "synthetic-project");
   const item = await ctx.memoryUi.invoke({ action: "save", scope: "project", kind: "fact", content: "SQLite compatibility smoke fixture.", workspace });
   const found = await ctx.memoryUi.invoke({ action: "search", query: "SQLite", workspace });
   assert.ok(found.some(row => row.id === item.id));
   assert.equal((await ctx.memoryUi.invoke({ action: "search", query: "SQLite", workspace: join(home, "other-project") })).length, 0);
-  const session = ctx.sessions.create("synthetic-smoke", { meta: { cwd: workspace } });
+  const session = await createTestSession(ctx, "synthetic-smoke", { cwd: workspace });
   const users = ["SQLite", "Continue SQLite"].map(text => createUserMessage({ source: { kind: "user" }, content: [{ type: "text", text }] }));
   assert.equal(session.append(users.map(user => ["user/message", user, { surfaceOp: "append" }])).length, 2);
   assert.equal(ctx.memoryWorkbench.service.store.db.prepare("SELECT COUNT(*) n FROM sources WHERE session_id=?").get(session.id).n, 2);

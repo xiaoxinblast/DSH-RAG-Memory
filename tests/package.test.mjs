@@ -21,8 +21,8 @@ test("改名后的包可由 DSH 读取中英文显示名称、图标及入口", 
 });
 
 test("安装元数据声明支持的 DSH 宿主与 SDK peer 版本一致", () => {
-  assert.equal(manifest.engines.dsh, ">=0.2.2-rc.2 <0.2.3-0");
-  assert.equal(manifest.engines.node, ">=24.9");
+  assert.equal(manifest.engines.dsh, ">=0.3.0-rc.1 <0.3.1-0");
+  assert.equal(manifest.engines.node, "^24.22.3 || >=26.13.1");
   for (const version of Object.values(manifest.peerDependencies)) assert.equal(version, manifest.engines.dsh);
 });
 
@@ -37,9 +37,9 @@ test("真实 DSH SDK 与目标宿主一致，兼容检查接受新版且拒绝�
     assert.ok(inRange(version, range), name);
   }
   assert.equal(evaluatePluginCompatibility(manifest), undefined);
-  const previous = { ...manifest, engines: { ...manifest.engines, dsh: "0.2.1-rc.5" } };
+  const previous = { ...manifest, engines: { ...manifest.engines, dsh: "0.2.2-rc.3" } };
   assert.ok(evaluatePluginCompatibility(previous), "不能绕过宿主版本检查");
-  for (const version of ["0.2.2-rc.1", "0.2.3-0", "0.2.3-rc.1", "0.2.3", "0.3.0"]) assert.ok(evaluatePluginCompatibility(manifest, {}, version), version);
+  for (const version of ["0.3.0-0", "0.3.1-0", "0.3.1-rc.1", "0.3.1", "0.4.0"]) assert.ok(evaluatePluginCompatibility(manifest, {}, version), version);
 });
 
 test("改名后的浏览器构建与宿主使用同一包标识及远程协议，侧栏显示仓库名称", async () => {

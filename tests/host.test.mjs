@@ -9,8 +9,11 @@ import { SystemPrompt } from "@deepseek-ai/dsh-system-prompt";
 import { ToolsService } from "@deepseek-ai/dsh-tools";
 import { TypertRegistry } from "@deepseek-ai/dsh-typert-registry";
 import { LlmRuntime, createUserMessage } from "@deepseek-ai/dsh-llm";
-import { SessionStore } from "@deepseek-ai/dsh-session";
+import { SessionStore } from "@deepseek-ai/dsh-session-store";
+import { SessionProjectionRegistry } from "@deepseek-ai/dsh-session-projection";
 import { CredentialProvider } from "@deepseek-ai/dsh-credentials";
+import * as NativeToolRegistry from "@deepseek-ai/dsh-tool-registry-native";
+import { TestSessionData, createTestSession } from "./helpers/session.mjs";
 
 // No ambient credential provider, persisted sessions, profile, or model adapter.
 class TestCredentials extends CredentialProvider {
@@ -30,8 +33,11 @@ test("真实 DSH 宿主隔离启动、批量会话捕获、工具与远程注册
     } });
     await ctx.plugin(SystemPrompt, {});
     await ctx.plugin(ToolsService);
+    await ctx.plugin(NativeToolRegistry);
     await ctx.plugin(TypertRegistry);
     await ctx.plugin(LlmRuntime);
+    await ctx.plugin(TestSessionData);
+    await ctx.plugin(SessionProjectionRegistry);
     await ctx.plugin(SessionStore);
     await ctx.plugin(TestCredentials);
   });
@@ -40,13 +46,13 @@ test("真实 DSH 宿主隔离启动、批量会话捕获、工具与远程注册
     ctx = await start();
     const service = ctx.memoryWorkbench.service, workspace = join(home, "project");
     assert.ok(existsSync(join(home, "storages/dsh-memory/memory.sqlite")));
-    assert.deepEqual(ctx.tools.definitions().map(tool => tool.name).sort(),
+    assert.deepEqual(ctx.tools.getAll().map(tool => tool.name).sort(),
       ["search", "read", "remember", "update", "forget", "clarify"].map(name => `dsh_memory_${name}`).sort());
     assert.equal(ctx.typert.local.get("memoryUi/invoke").id, "dsh-rag-memory#memoryUi/invoke");
     const item = service.manual({ scope: "project", kind: "fact", content: "Host 使用 SQLite。" }, { workspace });
     const rows = await ctx.memoryUi.invoke({ action: "list", workspace });
     assert.ok(rows.some(row => row.id === item.id));
-    const session = ctx.sessions.create("synthetic-host", { meta: { cwd: workspace } });
+    const session = await createTestSession(ctx, "synthetic-host", { cwd: workspace });
     const users = ["查询 SQLite。", "继续 SQLite 项目。"].map(text => createUserMessage({
       source: { kind: "user" }, content: [{ type: "text", text }]
     }));
@@ -58,7 +64,7 @@ test("真实 DSH 宿主隔离启动、批量会话捕获、工具与远程注册
     assert.equal(decision.messages[0].source.kind, "plugin:dsh-memory");
     assert.match(decision.messages[0].content[0].text, /SQLite/);
     assert.equal(decision.messages[1], user);
-    const read = ctx.tools.definitions().find(tool => tool.name === "dsh_memory_read");
+    const read = ctx.tools.get("dsh_memory_read");
     assert.equal((await read.execute({ id: item.id }, { agent })).id, item.id);
     await ctx.fiber.dispose();
     assert.equal(service.closed, true);
@@ -81,7 +87,7 @@ test("真实宿主预检禁用范围外声明，并接受当前插件且不创�
   const profile = mkdtempSync(join(cache, "compatibility-")), previous = join(profile, "previous");
   mkdirSync(previous);
   writeFileSync(join(previous, "package.json"), JSON.stringify({
-    name: "dsh-rag-memory", version: "0.1.7", engines: { dsh: "0.2.1-rc.5" }
+    name: "dsh-rag-memory", version: "0.1.9", engines: { dsh: "0.2.2-rc.3" }
   }));
   writeFileSync(join(previous, "index.mjs"), "export function apply() {}\n");
   const ctx = new Context();

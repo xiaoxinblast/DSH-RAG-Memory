@@ -21,7 +21,7 @@ $install = Join-Path $out 'install'
 New-Item -ItemType Directory -Path $install -Force | Out-Null
 $dependencies = [ordered]@{}
 # Real official host services; all direct SDK packages use the requested exact version.
-$services = @('dsh-app-boot','dsh-system-prompt','dsh-tools','dsh-typert-registry','dsh-llm','dsh-session','dsh-credentials','dsh-home-paths','dsh-typert-protocol')
+$services = @('dsh-app-boot','dsh-system-prompt','dsh-tools','dsh-tool-registry-native','dsh-typert-registry','dsh-llm','dsh-session','dsh-session-data','dsh-session-store','dsh-session-projection','dsh-credentials','dsh-home-paths','dsh-typert-protocol')
 foreach ($name in $services) { $dependencies["@deepseek-ai/$name"] = $Version }
 foreach ($peer in $manifest.peerDependencies.PSObject.Properties) {
     if ($peer.Name -eq '@deepseek-ai/dsh' -or $peer.Name.StartsWith('@deepseek-ai/dsh-')) { $dependencies[$peer.Name] = $Version }
@@ -37,4 +37,4 @@ $env:DSH_SMOKE_OUT = $out
 $env:DSH_EXPECTED_VERSION = $Version
 $env:DSH_KERNEL_NETWORK_LOG = Join-Path $out 'network.jsonl'
 Set-Content -LiteralPath $env:DSH_KERNEL_NETWORK_LOG -Value '' -NoNewline
-Invoke-Checked 'node' @('--import','./scripts/use-dsh-sdk.mjs','--import','./tests/helpers/offline.mjs','scripts/ci/packed-smoke.mjs')
+Invoke-Checked 'node' @('--expose-internals','--import','./scripts/use-dsh-sdk.mjs','--import','./tests/helpers/offline.mjs','scripts/ci/packed-smoke.mjs')

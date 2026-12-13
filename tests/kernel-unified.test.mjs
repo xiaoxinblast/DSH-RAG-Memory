@@ -103,10 +103,10 @@ test("证据：辅助上下文可补全正文，但不得单独授权全局写�
 });
 
 test("补证：明确适用时间可由复核补齐，不能用补证掩盖无来源日期", async t => {
-  for (const date of ["2026-11-30", "2026-12-30"]) {
-    const s = fixture(t, ["临时服务仅限内网。", "有效期截至2026-11-30。"]);
-    model(s, p => draft([unit(p, { content: "临时服务仅限内网，有效期截至2026-11-30。", evidence: [ref("s0")], attributes: { validUntil: date } })]), p => reviewUnits(p, { evidence: [ref("s0"), ref("s1")] }));
-    await work(s); assert.equal(s.store.eligible(workspace).length, date === "2026-11-30" ? 1 : 0);
+  for (const date of ["2099-11-30", "2099-12-30"]) {
+    const s = fixture(t, ["临时服务仅限内网。", "有效期截至2099-11-30。"]);
+    model(s, p => draft([unit(p, { content: "临时服务仅限内网，有效期截至2099-11-30。", evidence: [ref("s0")], attributes: { validUntil: date } })]), p => reviewUnits(p, { evidence: [ref("s0"), ref("s1")] }));
+    await work(s); assert.equal(s.store.eligible(workspace).length, date === "2099-11-30" ? 1 : 0);
   }
 });
 

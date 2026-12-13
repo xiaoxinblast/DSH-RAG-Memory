@@ -1,12 +1,12 @@
 # DSH 兼容范围与 Windows 冒烟测试
 
-宿主和所有 DSH peers 使用同一有界范围：`>=0.2.2-rc.2 <0.2.3-0`。下界保留已实测的 rc.2；rc.3 使用同一个插件包验证。范围包含后续 `0.2.2` RC 和正式版，但不表示这些未来版本都已实测。`0.2.3-0`、`0.2.3-rc.1` 及更高版本均不在声明内。没有版本豁免、自动改范围或自动发布。
+宿主和所有 DSH peers 使用同一有界范围：`>=0.3.0-rc.1 <0.3.1-0`。下界保留已实测的 `0.3.0-rc.1`。范围包含后续 `0.3.0` RC 和正式版，但不表示这些未来版本都已实测。`0.3.1-0`、`0.3.1-rc.1` 及更高版本均不在声明内。没有版本豁免、自动改范围或自动发布。
 
 ## 工作流
 
 `.github/workflows/dsh-compatibility.yml` 每天 07:23 UTC 检查一次，也可在 Actions 页面手动运行：
 
-- `version` 填精确版本（例如 `0.2.2-rc.3`，也接受 `dsh-v` 前缀），或留空。
+- `version` 填精确版本（例如 `0.3.0-rc.1`，也接受 `dsh-v` 前缀），或留空。
 - 留空时分页调用官方 `deepseek-ai/deepseek-harness` 的 **List releases**，忽略草稿和其他产品标签，再按 SemVer 选择最高的 RC 或正式版；不用 `/latest`，不依赖本仓库的 release 事件。
 - 对同一插件提交 SHA，查询该工作流已完成的 `Windows smoke (<版本>)` 任务；成功、失败及取消都算一次尝试。工作流并发组将选择和测试串行化，避免定时与手动运行同时重复。无需可被淘汰的缓存标记。
 - 若需要重试已完成的尝试，手动勾选 `retry`。新插件提交会重新测试。若人工删除运行历史，对应查重记录也会消失。
@@ -31,7 +31,7 @@
 
 ## 固定环境与权限
 
-- GitHub 托管 `windows-2022`；Node `24.21.0`、npm `11.12.1`。
+- GitHub 托管 `windows-2022`；Node `24.22.3`、npm `11.12.1`。
 - checkout、setup-node、upload-artifact 固定到已核对的完整官方提交 SHA，checkout 不保存 Git 凭据。
 - 根目录开发依赖用提交的 `package-lock.json` 和 `npm ci --ignore-scripts`；SemVer 库固定 `7.8.5`。
 - 官方 SDK 的直接包固定到所选 release 的精确版本；其上游声明的传递依赖按 npm 正常解析，完整解析锁文件随 artifact 保存，便于追查依赖漂移。它不是官方桌面安装包的逐字节镜像。
@@ -45,7 +45,7 @@ artifact 包括插件 tarball、pack 清单、实际安装锁文件、运行结�
 
 ```powershell
 npm ci --ignore-scripts --no-audit --no-fund
-./scripts/ci/windows-smoke.ps1 -Version 0.2.2-rc.3
+./scripts/ci/windows-smoke.ps1 -Version 0.3.0-rc.1
 ```
 
 若复用独立的开发依赖，可设置 `DSH_DEV_MODULES`；已有 `DSH_SDK_MODULES` 会被脚本替换为本次隔离安装的 SDK。测试不会改动原 SDK 或日用 profile。旧 v7 历史回归依赖本地冻结证据，未把这些历史文件复制进 CI；新工作流运行可从干净 checkout 重建的打包冒烟测试。

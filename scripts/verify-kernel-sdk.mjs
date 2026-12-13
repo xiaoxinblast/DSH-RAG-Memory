@@ -8,6 +8,10 @@ import { MemoryService } from "../src/service.mjs";
 import { PROTOCOL_VERSION, CONTRACT } from "../src/extraction.mjs";
 import { createDshExtractor } from "../dsh/extractor.mjs";
 
+// DSH 0.3.0's OpenAI-compatible adapter sends message content as text parts;
+// older adapters sent one string. Accept both wire shapes.
+const messageText = content => typeof content === "string" ? content : (content ?? []).map(part => part?.text ?? "").join("");
+
 export async function verifyKernelSdk({ invalidFirst = false, invalidReview = false, scenario = "preference" } = {}) {
   const [{ Context }, { LlmRuntime }, { PiAiAdapter }] = await Promise.all([import("@deepseek-ai/cordis"), import("@deepseek-ai/dsh-llm"), import("@deepseek-ai/dsh-llm-pi-ai")]);
   const adapterFile = realpathSync(fileURLToPath(import.meta.resolve("@deepseek-ai/dsh-llm-pi-ai"))), protocol = join(dirname(adapterFile), "../../../@earendil-works/pi-ai/dist/api/openai-completions.lazy.js");
@@ -17,7 +21,7 @@ export async function verifyKernelSdk({ invalidFirst = false, invalidReview = fa
   const server = createServer(async (req, res) => {
     let raw = ""; for await (const part of req) raw += part;
     const body = JSON.parse(raw); requests.push(body);
-    const payload = JSON.parse(body.messages.at(-1).content), refs = [{ sourceId: "sdk-source", anchorId: payload.sources[0].anchors[0].id }], response = payload.items ? { version: PROTOCOL_VERSION, units: payload.items.map(i => ({ members: [i.id], decision: "approve", reason: "合成来源直接表达长期个人偏好", evidence: i.evidence, authorizationEvidence: i.authorizationEvidence, unit: i.unit, restores: i.restores, certainty: i.certainty, authorization: i.authorization, eventState: i.eventState })) } : { version: PROTOCOL_VERSION, operations: [{ ...operation, evidence: refs, authorizationEvidence: refs }] };
+    const payload = JSON.parse(messageText(body.messages.at(-1).content)), refs = [{ sourceId: "sdk-source", anchorId: payload.sources[0].anchors[0].id }], response = payload.items ? { version: PROTOCOL_VERSION, units: payload.items.map(i => ({ members: [i.id], decision: "approve", reason: "合成来源直接表达长期个人偏好", evidence: i.evidence, authorizationEvidence: i.authorizationEvidence, unit: i.unit, restores: i.restores, certainty: i.certainty, authorization: i.authorization, eventState: i.eventState })) } : { version: PROTOCOL_VERSION, operations: [{ ...operation, evidence: refs, authorizationEvidence: refs }] };
     if (scenario === "forget") {
       if (payload.items) response.units = response.units.map(r => Object.fromEntries(CONTRACT.fields.reviewForget.map(k => [k, r[k]])));
       else response.operations = [{ action: "forget", targetId: payload.existing[0].id, targetVersion: payload.existing[0].version, evidence: refs, authorizationEvidence: refs, certainty: "confirmed", authorization: "explicit" }];
@@ -48,8 +52,8 @@ export async function verifyKernelSdk({ invalidFirst = false, invalidReview = fa
     assert.equal(requests.length, 2, JSON.stringify(service.store.db.prepare("SELECT error FROM jobs WHERE kind='extract'").all())); assert.equal(service.store.eligible("D:/synthetic-sdk-kernel/another").length, !invalidReview && scenario === "preference" ? 1 : 0);
     if (scenario === "forget") assert.equal(service.store.list({ status: "all" })[0].status, "forgotten");
     if (scenario === "group") assert.deepEqual(service.store.eligible("D:/synthetic-sdk-kernel/project").map(r => r.content), ["API 监听8123。\nAPI 仅限回环访问。"]);
-    assert.ok(!requests[0].messages[0].content.includes('"decision":'));
-    assert.ok(requests[1].messages[0].content.includes('"members"'));
+    assert.ok(!messageText(requests[0].messages[0].content).includes('"decision":'));
+    assert.ok(messageText(requests[1].messages[0].content).includes('"members"'));
     const audits = service.store.db.prepare("SELECT * FROM extraction_calls ORDER BY rowid").all();
     assert.deepEqual(audits.map((a) => JSON.parse(a.request).phase), ["extraction", "verification"]); assert.ok(audits.every((a) => a.status === "done" && a.provider === provider && a.model === model));
     for (const body of requests) { assert.equal(body.enable_thinking, false); assert.equal(body.temperature, 0); assert.equal(body.max_tokens ?? body.max_completion_tokens, 2048); assert.equal(body.messages.length, 2); assert.equal(body.messages[0].role, "system"); assert.ok(!body.tools?.length); assert.equal(body.response_format, undefined); }

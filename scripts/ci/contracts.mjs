@@ -17,7 +17,7 @@ export function releaseVersion(release) {
 export function selectRelease(releases, requested = "") {
   const available = releases.map(release => ({ release, version: releaseVersion(release) })).filter(row => row.version);
   const version = requested.replace(/^dsh-v/, "");
-  if (version && semver.valid(version) !== version) throw new Error("Expected an exact DSH version, for example 0.2.2-rc.3");
+  if (version && semver.valid(version) !== version) throw new Error("Expected an exact DSH version, for example 0.3.0-rc.1");
   const selected = version ? available.find(row => row.version === version) : available.sort((a, b) => semver.rcompare(a.version, b.version))[0];
   if (!selected) throw new Error(`No published official release found for ${version || "DSH"}`);
   return selected;
